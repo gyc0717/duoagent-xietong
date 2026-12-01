@@ -675,13 +675,15 @@ async function send() {
   if (mode === 'chat') {
     const uploaded = await uploadPendingImages();
     if (uploaded) { await refreshDetail(); }
-    if (!text) { toast('图片已上传（当前模型还不能看图，只能存档）'); return; }
+    if (!text) { text = '请描述这张图片的内容'; }
     await api('/api/sessions/' + state.active + '/message', { method: 'POST',
       body: JSON.stringify({ role: 'user', text }) });
     await refreshDetail();            // 只刷详情，不整页重载
     showThinking('豆包思考中…');       // 立刻给反馈，避免"没反应"
+    const imgs = (state.lastUploaded || []).slice();
+    state.lastUploaded = [];
     const r = await api('/api/sessions/' + state.active + '/chat', { method: 'POST',
-      body: JSON.stringify({ text: text }) });
+      body: JSON.stringify({ text: text, images: imgs }) });
     hideThinking();
     if (!r || !r.ok) toast('回复失败：' + ((r && r.error) || ''));
     await refreshDetail();
@@ -1338,7 +1340,11 @@ async function uploadPendingImages() {
     try {
       const r = await api('/api/sessions/' + state.active + '/upload', { method: 'POST',
         body: JSON.stringify({ name: it.name, mime: it.mime, data: it.dataUrl }) });
-      if (r && r.ok) n++;
+      if (r && r.ok) {
+        n++;
+        state.lastUploaded = state.lastUploaded || [];
+        state.lastUploaded.push(r.attachment.file);
+      }
       else toast('图片上传失败：' + ((r && r.error) || ''));
     } catch (e) { toast('图片上传出错'); }
   }

@@ -162,7 +162,7 @@ class SessionAPI:
             lines.append("  %s  %s" % (e.name, tag))
         return lines
 
-    def chat(self, sid, text):
+    def chat(self, sid, text, images=None):
         """一次问答：调网关 /model，把回复写进会话。"""
         import json as _json
         import urllib.request
@@ -254,8 +254,34 @@ class SessionAPI:
             node="N1", kind="reception")
 
         alias, who = self._pick_alias(text)
+        # 有图 → 走视觉模型（用户点名 Kimi 就用 Kimi 视觉）
+        img_payload = []
+        for rel in (images or [])[:4]:
+            p = self.store.attachment_path(sid, rel)
+            if not p:
+                continue
+            try:
+                import base64 as _b
+                mime = "image/png"
+                low = str(p).lower()
+                if low.endswith((".jpg", ".jpeg")):
+                    mime = "image/jpeg"
+                elif low.endswith(".webp"):
+                    mime = "image/webp"
+                elif low.endswith(".gif"):
+                    mime = "image/gif"
+                img_payload.append("data:%s;base64,%s" % (mime, _b.b64encode(p.read_bytes()).decode()))
+            except OSError:
+                continue
+        if img_payload:
+            alias = "moonshot-vl" if "kimi" in (text or "").lower() else "bailian-vl"
+            who = "Kimi视觉" if alias == "moonshot-vl" else "千问视觉"
+            ctx_lines.append("【本次附带 %d 张图片，请直接看图回答】" % len(img_payload))
         body = {"alias": alias, "max_tokens": 400,
                 "messages": [{"role": "user", "content": prompt}]}
+        if img_payload:
+            body["images"] = img_payload
+            body["max_tokens"] = 600
         req = urllib.request.Request("http://127.0.0.1:8733/model",
                                      data=_json.dumps(body).encode(), method="POST")
         req.add_header("Content-Type", "application/json")
@@ -592,7 +618,7 @@ class SessionAPI:
                 if not text:
                     return 400, {"ok": False, "error": "empty text"}
                 try:
-                    reply = self.chat(sid, text)
+                    reply = self.chat(sid, text, images=body.get("images") or [])
                 except Exception as e:  # noqa: BLE001
                     return 500, {"ok": False, "error": "chat failed: %s" % e}
                 return 200, {"ok": True, "reply": reply}

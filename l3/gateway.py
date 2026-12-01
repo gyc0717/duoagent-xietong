@@ -144,6 +144,13 @@ ALIASES = {
     "ark-lite":          {"vendor": "Ark", "model_id": "doubao-seed-2-1-lite-260915",
                           "endpoint": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
                           "key": "ARK_API_KEY", "max_tokens": 4096},
+    # ---- 视觉（能看图）----
+    "bailian-vl":        {"vendor": "Bailian", "model_id": "qwen3-vl-plus",
+                          "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+                          "key": "DASHSCOPE_API_KEY", "max_tokens": 4096, "vision": True},
+    "moonshot-vl":       {"vendor": "Moonshot", "model_id": "kimi-k3.1-pro",
+                          "endpoint": "https://api.moonshot.cn/v1/chat/completions",
+                          "key": "MOONSHOT_API_KEY", "max_tokens": 4096, "vision": True},
 }
 
 # 价格表：元 / 1k tokens（**估算**，只用于 token_pricing 口径）
@@ -153,6 +160,8 @@ PRICES = {
     "qwen-flash": (0.0003, 0.0012),
     "qwen-max": (0.0024, 0.0096),
     "doubao-seed-2-1-lite-260915": (0.0003, 0.0006),
+    "qwen3-vl-plus": (0.003, 0.009),
+    "kimi-k3.1-pro": (0.030, 0.030),
 }
 
 RUN_BUDGET_CNY = 2.0          # 单轮硬上限
@@ -200,6 +209,26 @@ def call_model(body: dict) -> tuple[int, dict]:
     msgs = body.get("messages")
     if not isinstance(msgs, list) or not msgs:
         return 400, {"ok": False, "error": "messages 必须是非空数组"}
+
+    # 视觉输入：images 是 dataUrl 列表；只对 cfg.vision 的别名生效
+    images = body.get("images") or []
+    if images:
+        if not cfg.get("vision"):
+            return 400, {"ok": False,
+                         "error": "别名 %s 不支持看图（请用 bailian-vl / moonshot-vl）" % alias}
+        if not isinstance(images, list):
+            return 400, {"ok": False, "error": "images 必须是数组"}
+        parts = []
+        last = msgs[-1] if isinstance(msgs[-1], dict) else {}
+        text = last.get("content") or ""
+        if isinstance(text, str) and text:
+            parts.append({"type": "text", "text": text})
+        for im in images[:4]:
+            if isinstance(im, str) and im.startswith("data:"):
+                parts.append({"type": "image_url", "image_url": {"url": im}})
+        if not parts:
+            return 400, {"ok": False, "error": "images 里没有合法 dataUrl"}
+        msgs = msgs[:-1] + [{"role": last.get("role") or "user", "content": parts}]
     try:
         mt = int(body.get("max_tokens") or cfg["max_tokens"])
     except (TypeError, ValueError):
