@@ -301,10 +301,25 @@ class SessionAPI:
             if bad:
                 content += "\\n（注：回复中 %d 处引用不存在，已剔除并标记）" % len(bad)
         tok = data.get("tokens") or {}
+        # 看图结果登记成工件，后续节点可引用（S-00x#n）
+        vision_note = ""
+        if img_payload and content:
+            try:
+                import time as _t
+                rec = self.store.add_artifact(
+                    sid, "vision", "图片识别_%s" % _t.strftime("%H%M%S"), content,
+                    producer=(data.get("model_id") or alias),
+                    meta={"source": "vision", "images": len(img_payload),
+                          "vision_artifact": True, "tokens": tok.get("total")})
+                vision_note = "\n— 已登记工件 %s（可引用，如 %s#1）" % (rec["id"], rec["id"])
+            except Exception:  # noqa: BLE001
+                pass
+
         self.store.append_message(sid, "agent",
                                   content + "\n— %s（%s）· %s tok · ¥%s" % (
                                       who, data.get("model_id") or "model",
-                                      tok.get("total", 0), data.get("cost_cny")),
+                                      tok.get("total", 0), data.get("cost_cny"))
+                                  + vision_note,
                                   node="N7", kind="chat_reply")
         # 通知前端「回复已写好」，否则页面要等自己下一次轮询/刷新
         if self.on_event:
