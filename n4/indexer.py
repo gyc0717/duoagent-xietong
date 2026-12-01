@@ -40,6 +40,7 @@ def build_index(root: str | Path, out: str | Path | None = None,
         raise FileNotFoundError(root)
     entries: list[dict[str, Any]] = []
     skipped_huge = 0
+    unreadable = 0
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for fn in filenames:
@@ -59,7 +60,12 @@ def build_index(root: str | Path, out: str | Path | None = None,
                 "sha256": None,
             }
             if st.st_size <= hash_limit:
-                entry["sha256"] = sha256_file(p)
+                try:
+                    entry["sha256"] = sha256_file(p)
+                except (PermissionError, OSError):
+                    # 无权限/被占用/坏链接：跳过这个文件，不影响整棵目录
+                    unreadable += 1
+                    entry["unreadable"] = True
             else:
                 skipped_huge += 1
             if big:
@@ -74,6 +80,7 @@ def build_index(root: str | Path, out: str | Path | None = None,
         "root": str(root).replace("\\", "/"),
         "built_at": _now(),
         "files": len(entries),
+        "unreadable": unreadable,
         "total_bytes": sum(e["bytes"] for e in entries),
         "big_files": sum(1 for e in entries if e["big"]),
         "unhashed_over_limit": skipped_huge,

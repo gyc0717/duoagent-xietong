@@ -85,6 +85,8 @@ def main() -> int:
         run("数据接入管线",
             [PY, "real/ingest.py", str(SAMPLE), "--caliber", "started",
              "--out-dir", str(PROJECT / "_scratch" / "test_out")], verbose),
+        # 控制台回归：会话/归档/收件箱/SSE/CSP/检索统计（自起实例，不依赖 8731）
+        run("控制台回归", [PY, "console_selftest.py"], verbose),
     ]
     if quick:
         print("\n(跳过网关测试：--quick)")

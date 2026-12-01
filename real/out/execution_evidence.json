@@ -5,7 +5,7 @@
   "evidence_source": "real_execution",
   "executor": "python3 + unittest + lxml（确定性执行，零模型 token）",
   "principle": "脚本产事实，模型判事实",
-  "elapsed_ms": 706.0,
+  "elapsed_ms": 887.6,
   "checks": {
     "01_compile": {
       "files": 18,
