@@ -1,0 +1,7 @@
+﻿<!DOCTYPE html><meta charset="utf-8">
+<body style="font:16px sans-serif;padding:20px">
+<div>health 结果：</div><pre id="o">loading…</pre>
+<script>
+fetch('/api/health').then(r=>r.json()).then(j=>{document.getElementById('o').textContent=JSON.stringify(j);})
+ .catch(e=>{document.getElementById('o').textContent='ERR '+e;});
+</script>

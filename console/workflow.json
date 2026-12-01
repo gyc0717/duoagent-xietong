@@ -1,0 +1,98 @@
+{
+  "steps": [
+    {
+      "role": "编排",
+      "source": "WorkBuddy",
+      "name": "N1 派单与口径声明",
+      "delay": 0.3,
+      "node": "N1",
+      "cost": 0,
+      "mem_scope": "shared",
+      "mem_agent": "harness",
+      "mem_key": "任务目标",
+      "mem_value": "{task}"
+    },
+    {
+      "role": "模型",
+      "source": "千问",
+      "name": "N1Q 外部检索（只传 alias）",
+      "delay": 0.3,
+      "node": "N1Q",
+      "call": "model",
+      "alias": "bailian-flash",
+      "max_tokens": 400,
+      "prompt": "检索并只输出 JSON：{\"query\":\"...\",\"notes\":[...]}，不要输出其它文字。"
+    },
+    {
+      "role": "模型",
+      "source": "Harness",
+      "name": "N2 编程与数据处理",
+      "delay": 0.3,
+      "node": "N2",
+      "call": "model",
+      "alias": "bailian-flash",
+      "max_tokens": 600,
+      "prompt": "基于下面的真实上下文，写出本任务的数据处理要点（不超过 120 字）。\n{context}"
+    },
+    {
+      "role": "模型",
+      "source": "Kimi",
+      "name": "N3 图表规格（数值锁定）",
+      "delay": 0.3,
+      "node": "N3",
+      "call": "model",
+      "alias": "moonshot-lite",
+      "max_tokens": 600,
+      "prompt": "只输出图表标题与图注文字，禁止出现任何数字。"
+    },
+    {
+      "role": "工具",
+      "source": "Marvis",
+      "name": "N4 本地文件索引",
+      "delay": 0.2,
+      "node": "N4"
+    },
+    {
+      "role": "工具",
+      "source": "L3 网关",
+      "name": "N5 确定性沙箱（9 类检查）",
+      "delay": 0.2,
+      "node": "N5",
+      "call": "sandbox"
+    },
+    {
+      "role": "模型",
+      "source": "Harness",
+      "name": "N6 二审建议",
+      "delay": 0.3,
+      "node": "N6",
+      "call": "model",
+      "alias": "bailian-max",
+      "max_tokens": 500,
+      "prompt": "你是二审。基于下面的真实上下文，指出一个具体风险点（不超过 100 字），不要编造与任务无关的案例。\n{context}"
+    },
+    {
+      "role": "模型",
+      "source": "豆包",
+      "name": "N7 三审与总结",
+      "delay": 0.3,
+      "node": "N7",
+      "call": "model",
+      "alias": "ark-lite",
+      "max_tokens": 500,
+      "prompt": "你是三审。基于下面的真实上下文，给出终审结论并说明是否可发布（不超过 100 字）。\n{context}"
+    },
+    {
+      "role": "编排",
+      "source": "WorkBuddy",
+      "name": "N8 收口（发布需硬垂询）",
+      "delay": 0.2,
+      "node": "N8",
+      "cost": 0,
+      "mem_scope": "shared",
+      "mem_agent": "harness",
+      "mem_key": "关键结论",
+      "mem_value": "全链完成，发布待硬垂询"
+    }
+  ]
+}

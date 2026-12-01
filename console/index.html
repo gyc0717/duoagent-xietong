@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html data-page-node-id="KBKiSR7XVsv4OKlhEYMhMI" lang="zh-CN">
+<head data-page-node-id="SJTBUjOG6JChzKxlieMieP">
+<script data-page-node-id="vpRbod5WSC1o9CUe5PWeZ7" src="/page/page_comm/inject.js"></script>
+<meta data-page-node-id="8xIjIO9u3m5rsOgsKZWQDD" charset="UTF-8">
+<meta data-page-node-id="U6ndknBsmHbElQS36KezGC" content="width=device-width, initial-scale=1.0" name="viewport">
+<title data-page-node-id="af72bXkYMTngdI9fFOPoUi" data-pnid-children="7fkbiwSq1DpHYy9tBcY8bh">Harness 控制台 · 副窗口</title>
+<style data-page-node-id="mqji3UzWwMGgbOUCsAnmNG" data-pnid-children="TmMrJTYGCkMZPADCHMuXmJ">
+  :root{
+    --bg:#f5f6f4; --surface:#ffffff; --line:#e2e5e0; --ink:#2b2f2a; --muted:#7c837a;
+    --blue:#185fa5; --blue-bg:#e6f1fb; --teal:#0f6e56; --teal-bg:#e1f5ee;
+    --gray:#5f5e5a; --gray-bg:#f1efe8; --red:#a32d2d; --amber:#854f0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:13px;line-height:1.6;padding:24px}
+  .wrap{max-width:1120px;margin:0 auto}
+  .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .head h1{font-size:18px;font-weight:600}
+  .head .sub{font-size:12px;color:var(--muted)}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:var(--teal-bg);color:var(--teal);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:500}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+  .hierarchy{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .h-box{border-radius:8px;padding:9px 14px;font-size:12px;font-weight:500;white-space:nowrap}
+  .h-master{background:var(--blue-bg);color:var(--blue)}
+  .h-honey{background:var(--teal-bg);color:var(--teal)}
+  .h-low{background:var(--gray-bg);color:var(--gray)}
+  .h-arrow{color:var(--muted);font-size:13px}
+  .h-note{margin-left:auto;font-size:12px;color:var(--muted)}
+
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h2{font-size:13px;font-weight:600;margin-bottom:14px;color:var(--ink)}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13px;font-family:inherit;outline:none;margin-bottom:12px}
+  input[type=text]:focus{border-color:var(--teal)}
+  .btns{display:flex;gap:8px;margin-bottom:16px}
+  button{flex:1;border:none;border-radius:8px;padding:9px;font-size:13px;font-weight:500;font-family:inherit;cursor:pointer}
+  .btn-start{background:var(--teal);color:#fff}
+  .btn-start:disabled{background:#b9c9c2;cursor:not-allowed}
+  .btn-stop{background:var(--gray-bg);color:var(--gray)}
+  .btn-stop:disabled{opacity:.5;cursor:not-allowed}
+  .btn-reset{background:transparent;color:var(--muted);border:1px solid var(--line)}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--bg);border-radius:8px;padding:10px 12px}
+  .stat .k{font-size:11px;color:var(--muted)}
+  .stat .v{font-size:18px;font-weight:600;margin-top:2px}
+  .state-line{margin-top:12px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .state-pill{padding:2px 9px;border-radius:20px;font-weight:500;font-size:11px}
+  .s-idle{background:var(--gray-bg);color:var(--gray)}
+  .s-running{background:var(--blue-bg);color:var(--blue)}
+  .s-success{background:var(--teal-bg);color:var(--teal)}
+  .s-stopped,.s-failed{background:#fcebeb;color:var(--red)}
+
+  .demo-bar{background:#fff4e5;border:1px solid #f0b429;border-radius:10px;color:#8a5a00;font-size:12px;padding:9px 14px;margin:0 0 14px;font-weight:500}
+.steps{margin-bottom:16px}
+  .sim{font-size:10px;color:#8a5a00;background:#fff4e5;border:1px solid #f0b429;border-radius:4px;padding:0 5px;margin-left:6px}
+  .cst{font-size:10px;color:#0e9384;background:#e6f4f1;border-radius:4px;padding:0 5px;margin-left:4px}
+  .step{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}
+  .step:last-child{border-bottom:none}
+  .step .tag{font-size:10px;padding:1px 7px;border-radius:5px;white-space:nowrap}
+  .tag-编排{background:var(--teal-bg);color:var(--teal)}
+  .tag-工具,.tag-模型,.tag-子Agent{background:var(--gray-bg);color:var(--gray)}
+  .step .nm{flex:1;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .step .ok{color:var(--teal);font-size:11px}
+  .empty{color:var(--muted);font-size:12px;padding:8px 0}
+
+  .logbox{background:#1c2019;border-radius:10px;padding:14px;height:300px;overflow-y:auto;font-family:Consolas,Monaco,monospace;font-size:12px;line-height:1.75}
+  .log{color:#c9d1c4;word-break:break-all}
+  .log .t{color:#6f7a6b;margin-right:8px}
+  .log .lv{margin-right:8px;font-weight:600}
+  .lv-INFO{color:#85b7eb}.lv-STEP{color:#5dcaa5}.lv-COST{color:#ef9f27}
+  .lv-DONE{color:#97c459}.lv-WARN{color:#fac775}.lv-ERROR{color:#f09595}
+  .log .src{color:#a8b3a2;margin-right:8px}
+  .logbox::-webkit-scrollbar{width:8px}
+  .logbox::-webkit-scrollbar-thumb{background:#3a4235;border-radius:4px}
+
+  .flow-wrap{overflow-x:auto;margin-bottom:12px}
+  table.flow{border-collapse:collapse;width:100%;min-width:1020px;font-size:11px;table-layout:fixed}
+  .flow th{background:var(--bg);color:var(--muted);font-weight:500;text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .flow td{padding:4px;border-bottom:1px solid var(--line)}
+  .flow input,.flow select{width:100%;border:1px solid var(--line);border-radius:5px;padding:5px 6px;font-size:11px;font-family:inherit;background:var(--surface);color:var(--ink);margin-bottom:0}
+  .flow .rowbtn{border:none;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px}
+  .flow .rowbtn:hover{color:var(--red)}
+  .flowbtns{display:flex;gap:8px}
+  .flowbtns button{flex:none;padding:7px 14px}
+
+  .memory{margin-top:18px}
+  .mem-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .mem-head h2{margin:0}
+  .mem-stat{font-size:12px;color:var(--muted)}
+  .mem-path{font-size:11px;color:var(--muted);margin-left:auto;font-family:Consolas,Monaco,monospace}
+  .mem-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .mem-zone{background:var(--bg);border-radius:10px;padding:14px}
+  .mem-zone h3{font-size:12px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .mem-zone .hint{font-size:11px;color:var(--muted);font-weight:400}
+  .mem-count{background:var(--teal-bg);color:var(--teal);border-radius:20px;padding:1px 8px;font-size:11px}
+  .mem-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .mem-tab{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:11px;cursor:pointer;font-family:inherit}
+  .mem-tab.on{background:var(--teal-bg);border-color:var(--teal);color:var(--teal);font-weight:600}
+  .mem-list{max-height:220px;overflow-y:auto}
+  .mem-item{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:7px;position:relative}
+  .mem-item .k{font-size:12px;font-weight:600;color:var(--ink)}
+  .mem-item .v{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all;padding-right:16px}
+  .mem-item .meta{font-size:10px;color:#9aa096;margin-top:4px}
+  .mem-item .del{position:absolute;top:6px;right:8px;border:none;background:none;color:#b3b8b0;cursor:pointer;font-size:15px;line-height:1}
+  .mem-item .del:hover{color:var(--red)}
+  .mem-form{display:grid;grid-template-columns:100px 140px 1fr 1.6fr auto;gap:8px;margin-top:12px;align-items:center}
+  .mem-form input,.mem-form select{border:1px solid var(--line);border-radius:7px;padding:7px 9px;font-size:12px;font-family:inherit;background:var(--surface);color:var(--ink);min-width:0;margin-bottom:0}
+  .mem-form button{background:var(--blue);color:#fff;flex:none;padding:7px 14px;justify-self:end;min-width:80px}
+  .mem-form button:disabled{opacity:.5}
+  .lv-MEM{color:#b8a6e8}
+
+  .foot{margin-top:16px;font-size:12px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body data-page-node-id="Q8MDrnnYwP5cfe05kz8s23">
+<div data-page-node-id="Q39UBH8wxRmhATjhbprowI" class="wrap">
+  <div class="demo-bar">演示模式 · 数字为示例数据（48,216 行为合成数据集） · 成本为估算 · 非真实账单 · 本页不构成交付依据</div>
+<div data-page-node-id="z9wXSupNMlgaq9dpRQ3Db3" class="head"><div data-page-node-id="njSiAGytemyb6DUKniKsJ6"><h1 data-page-node-id="Q1cU64AEFpI9GAvVDd5LsD"><!--pnid:7NyACH4BHfPrzHLk95lA7o-->Harness 控制台</h1><div data-page-node-id="JS4Om2YFlVdt4Efl5MO553" class="sub"><!--pnid:YG6uMvvPt0F9r73pOYfqQ1-->副窗口 · 编排层 · 本地运行于 <span id="hostport">127.0.0.1</span></div></div>
+    <div data-page-node-id="2w96RBzym5FaxklIDBXPlf" class="badge"><span data-page-node-id="rJRNfCXB440pYVuSGDdsDF" class="dot"></span><!--pnid:VUItL8Gl54ME5UY4APeZID-->二把手 · 权限仅次于 WorkBuddy</div>
+  </div>
+
+  <div data-page-node-id="alodOY9bxm3XCV7qA7qg0G" class="hierarchy">
+    <span data-page-node-id="lWCZ26hKM7kyDsb5v9m2so" class="h-box h-master"><!--pnid:4rJNRQ4DTUWm7lGmskVtkM-->WorkBuddy 主控</span>
+    <span data-page-node-id="MC0vqNqLjOP08t4oVr2oAU" class="h-arrow"><!--pnid:pS8J970exhGQmcQvl2pJp7-->→</span>
+    <span data-page-node-id="C3Jys4cPE4znCLVarrMDWw" class="h-box h-honey"><!--pnid:KKGhbZvyZFhvI6gtyTrwxg-->Harness 编排层</span>
+    <span data-page-node-id="jjjAQePNLgNSsHSqWxTNec" class="h-arrow"><!--pnid:OO1SxdBXYHTRbCVSetOPNS-->→</span>
+    <span data-page-node-id="0eGSAvnQpO74Y11XG4SO2U" class="h-box h-low"><!--pnid:Fpkz4FTUDhq2axn5sv3LY8-->工具</span>
+    <span data-page-node-id="sN8FUS7Shn6MKdm4mUcLoC" class="h-box h-low"><!--pnid:LIGiYZegSmmZ6B6DfuI1o4-->模型</span>
+    <span data-page-node-id="obRtSff2gNZ1p9hYO5N5Ps" class="h-box h-low"><!--pnid:vzhMI3lt1ZYfuBUCzqsz20-->子 Agent</span>
+    <span data-page-node-id="Mlbak441YU5vYWkhYzpoGk" class="h-note"><!--pnid:HMqtVy23k3eh95k6jjVqRh-->权限自上而下递减</span>
+  </div>
+
+  <div data-page-node-id="Hno1Lk9K4LuKjhOiXMDJ9F" class="grid">
+    <div data-page-node-id="hsRhQJO4lnil4WuiPUxE6F" class="card">
+      <h2 data-page-node-id="0jNBi6gWVi4TZITV0hg99g"><!--pnid:Tr1IzEmGnDbjvoD6amVjQ7-->任务控制</h2>
+      <label data-page-node-id="2WX6zjWcQ8i8dzR4ddRZpX"><!--pnid:dd1UyTqQqtVpuZiUUR1muD-->任务描述</label>
+      <input data-page-node-id="G5jfhNTT5lv2oe2qhGvsMV" id="task" placeholder="输入要自动执行的任务" type="text" value="生成 Q3 销售分析报告">
+      <div data-page-node-id="I3TS4wYtaeB2RepaMtQ4kg" class="btns">
+        <button data-page-node-id="F2snx75qfGZ9Q1MMRhCag0" class="btn-start" id="start"><!--pnid:yIA1NqWa02Yt22PvXdjXVB-->启动工作流</button>
+        <button data-page-node-id="8xqr7xh6U1sF4IObfUKFtS" class="btn-stop" disabled id="stop"><!--pnid:BEgs2wB722sPrBR9mchvqJ-->停止</button>
+      </div>
+      <div data-page-node-id="XO971SP4PWPrcCiJwFjq0C" class="btns"><button data-page-node-id="VXEFwcZBmyNaMdib4VNFsx" class="btn-reset" id="reset"><!--pnid:IfrgbzlBpvCgbyR2CzXyAK-->清空日志</button></div>
+
+      <div data-page-node-id="5AJIyiIcIJPq6wFAUXV2ln" class="stats">
+        <div data-page-node-id="AmFKqrLzNQz5M7L9DAQl9e" class="stat"><div data-page-node-id="6KagESa5Nr2KxxhGQ4vXIe" class="k"><!--pnid:mGzNWoTikBPhIBmTBfUO8N-->完成步数</div><div data-page-node-id="9LmmGqS8iXl9GBptm6OcA6" class="v" id="nstep"><!--pnid:jPiMaBeJ8TsIR2olDv0HYF-->0</div></div>
+        <div data-page-node-id="s9byWascHqhm4RQMLFUBBE" class="stat"><div data-page-node-id="vNtvqBSUMamGOSiw3icyTR" class="k">花费（真实 / 估算）</div><div data-page-node-id="nFi6b7gvdu9RX44HXsBuYp" class="v" id="cost">¥0 / ¥0</div></div>
+      </div>
+      <div data-page-node-id="ihIEKRQhAxqCU5zoyp5GRI" class="state-line"><!--pnid:zBzaEI0J9tvCyP89mPWIm3-->状态 <span data-page-node-id="LnKswbgG9AvY2hXbf78oSl" class="state-pill s-idle" id="state"><!--pnid:i8z1nAoOberybzHfnOzAZe-->空闲</span><span data-page-node-id="2Tzo03NuvgNuriGoopY23R" id="elapsed"></span></div>
+
+      <h2 data-page-node-id="vGU0haFJFGUpowefWxNeM2" style="margin-top:20px"><!--pnid:UoEUN7mFo8ExDtJ62SYzUh-->执行步骤</h2>
+      <div data-page-node-id="RYuXv2i1obwOI63MtRRzF8" class="steps" id="steps"><div data-page-node-id="WopXOVlnWHnrABO3NgB3ic" class="empty"><!--pnid:WxcgPgTgziOZvaEFSy1Zre-->尚未执行任务</div></div>
+    </div>
+
+    <div data-page-node-id="zetEkk6TWNG1EBSxv7l4v8" class="card">
+      <h2 data-page-node-id="Yn6ehlLdBCOgLy24zymAB5"><!--pnid:o6hz5zphSfLKMOw67Q5vtN-->实时日志</h2>
+      <div data-page-node-id="yFPNIT3hig5TBlvViD0lr6" class="logbox" id="logs"><div data-page-node-id="NCutpmdMbw2lpoVvrKnoQA" class="log"><span data-page-node-id="zCyVs5yjEsjcS1VyQ9Dsa6" class="t"><!--pnid:q0cifSfYZwVEBmT2ipgoLd-->--:--:--</span><span data-page-node-id="cvnQGensh3vJlrqTp4TVrk" class="lv lv-INFO"><!--pnid:jDLAGLBWylb0ld0WXgwGdl-->INFO</span><!--pnid:si15DTeCpxSsPomJQ0nRtg--> 控制台就绪，等待主控下达指令…</div></div>
+    </div>
+  </div>
+
+  <div data-page-node-id="jGmFpqw1meopgL4OGIJEXx" class="card" style="margin-top:18px">
+    <div data-page-node-id="MhAE6Ha8sXuv06AR4aVuxY" class="mem-head">
+      <h2 data-page-node-id="IMNfRJyzLdvU37Oj7TcJs7"><!--pnid:GOgNwpHw5w8zDbvFni5JNl-->工作流编排</h2>
+      <span data-page-node-id="mYaCdrRB3tQkkKtHKoLE90" class="mem-stat" id="flowcount"><!--pnid:ptzgzWg8ZwKxl2wmMqTI8Y-->0 步</span>
+      <span data-page-node-id="FCdpWt7KcyRYSe1xS02mMi" class="mem-path"><!--pnid:QulA0qnP4cmR8bCfSCU2gK-->按顺序执行 · {task} 会替换为上方任务描述</span>
+    </div>
+    <div data-page-node-id="wLkrxmb6fFx8y7yS5dQLfh" class="flow-wrap">
+      <table data-page-node-id="huspR1c20ZViPCm36F4F6y" class="flow">
+        <thead data-page-node-id="ljuLiK63jL6qjT5AJjjyC1"><tr data-page-node-id="Q9OrLqTZ4SEWF3kS69sGAE">
+          <th data-page-node-id="QJnJrtZpADmbDld6kKLbLt" style="width:80px"><!--pnid:vqfcEibc9fmq2ySS7JXd7T-->角色</th><th data-page-node-id="SWjIs2nsOYJ4ORMlPyhV8Z" style="width:104px"><!--pnid:1ucESedi2ewSHACwwE0tyN-->执行单元</th>          <th data-page-node-id="yeXRNk7IktWrCcx87pRcqG" style="width:170px"><!--pnid:yRUqsSg4PKbSYITMwBuJVB-->步骤名称</th>
+          <th data-page-node-id="ZHYijuSC9grd1y4185l4z3" style="width:56px"><!--pnid:6lTsnEhU5uyrdXx0GBv87L-->延迟s</th><th data-page-node-id="Ibleg8PuRkGQ3W1AgjJ9kq" style="width:56px"><!--pnid:IM8zCxjUHTkndedZhekb8k-->费用¥</th><th data-page-node-id="HXsAVw6KPXi6XsPSVOZ8dB" style="width:100px"><!--pnid:0hIqYEYGSWd0e1dbNTo1cO-->费用说明</th>
+          <th data-page-node-id="MQSVVTolS51wAVwLKcUtOz" style="width:78px"><!--pnid:wOYmlasido045m7195F8sA-->记忆区</th><th data-page-node-id="dIR7nmHHnni7jkc57YAYJ4" style="width:96px"><!--pnid:gK7uXrK6irP0hWKQeUmZq3-->目标单元</th>
+          <th data-page-node-id="Gm8LoJrhnJ2dfOUTVCH9sz" style="width:92px"><!--pnid:rb47HQGWwnDtvqMIAbm2TT-->记忆键</th><th data-page-node-id="spGsO6UrpeO1tJ1YWA4aGZ" style="width:140px"><!--pnid:64Dw5UfsptTUZEg182tUi8-->记忆值</th><th data-page-node-id="4PxZeR3z4XKUcPsEP0VllI" style="width:30px"></th>
+        </tr></thead>
+        <tbody data-page-node-id="288eh3jDx6CJURtWnYJPBh" id="flowbody"></tbody>
+      </table>
+    </div>
+    <div data-page-node-id="9cWBNUKgpx0qb6qlEe0RMl" class="flowbtns">
+      <button data-page-node-id="ChqAyROxtOIMQhgneWtZHA" class="btn-reset" id="flowadd"><!--pnid:I4hVYmbOgpy27FtIli5cBe-->+ 添加步骤</button>
+      <button data-page-node-id="ZWcZrvNL6AUvrk6THRy00e" class="btn-reset" id="flowsave"><!--pnid:ioKKsXWfPeg2Ph3HDyTX8A-->保存配置</button>
+      <button data-page-node-id="t9n7oMsawGNBMBqaqZOAGs" class="btn-reset" id="flowdefault"><!--pnid:cidSjfVB3Z0b9eNDhNYgtZ-->恢复默认</button>
+    </div>
+  </div>
+
+  <div data-page-node-id="bo6ad6bsZouQe1ZHF04VD7" class="card memory">
+    <div data-page-node-id="i19TQaviiKwBFvaaRzVYar" class="mem-head">
+      <h2 data-page-node-id="WI91qOa0hoNOHcUlxQi7DI"><!--pnid:hLPdui3SUZv9wssLqZbwsK-->记忆库</h2>
+      <span data-page-node-id="LX6rkXjJdk3HfztaHqrG81" class="mem-stat" id="memtotal"><!--pnid:BO0RLBvPjQqRawLuQFc8m4-->共 0 条</span>
+      <span data-page-node-id="3inMHEWV5qylcvmeN03i8N" class="mem-path" id="mempathtext"></span>
+    </div>
+    <div data-page-node-id="gGX84ErFFdva1X7Ub3HPwx" class="mem-cols">
+      <div data-page-node-id="RcdB5gY3O9Ltbly0PO0Rmh" class="mem-zone">
+        <h3 data-page-node-id="vP88bjjzgTxAN4Ui1aVV3j"><!--pnid:TW71RPffxFbdwo7wD9SCib-->共享区 <span data-page-node-id="DreiemvcwzFCyEr307Mirk" class="mem-count" id="sharedcount"><!--pnid:bmmHetD11dFwzmR086dxwz-->0</span><span data-page-node-id="19Sx96EEsivydzfLjxs5I8" class="hint"><!--pnid:RbcPdCkqUV7FRIv4utdthu-->所有执行单元可见</span></h3>
+        <div data-page-node-id="4SdXjXx1UDxckc73zhOhFz" class="mem-list" id="sharedlist"><div data-page-node-id="SEmEYd50EgBcsqbaRLuIpb" class="empty"><!--pnid:odIX46sv1A7HOdTMggJYIx-->暂无记忆</div></div>
+      </div>
+      <div data-page-node-id="nxHvbc4dwOkje9T5t0Zakq" class="mem-zone">
+        <h3 data-page-node-id="AV29EysCQikboLTm6DKdXT"><!--pnid:1lpGPxaX1hGFEwlWXd9GFV-->私有区 <span data-page-node-id="RvaEyFWrD8Dta0mtQ7vp0v" class="mem-count" id="privcount"><!--pnid:iATSQwa7XY6x7qEGlZl7de-->0</span><span data-page-node-id="fycoETkh8C8RpC32ZfAPJ7" class="hint"><!--pnid:GqDUXmtviKidHp9FNa9xs9-->每个模型独立存储，互不污染</span></h3>
+        <div data-page-node-id="wEuBEFHVtQSZz9O2eLVe2b" class="mem-tabs" id="memtabs"></div>
+        <div data-page-node-id="Jw5siwsiBgiBcYtnWOlrJh" class="mem-list" id="privlist"><div data-page-node-id="rj9j7ppVPVgTIDPqh5PYNW" class="empty"><!--pnid:YYbRRfvh2l53sCDwkGF5Jm-->暂无记忆</div></div>
+      </div>
+    </div>
+    <div data-page-node-id="d2Pppa0lrbJP5hmtkWQASK" class="mem-form">
+      <select data-page-node-id="7axJJ8G5ublsgNDVScdG9T" id="mfscope"><option data-page-node-id="DHAcrLl119ur5bS1eiOVwY" value="shared"><!--pnid:U11noTAFh4yzvLvFUn8E8m-->共享区</option><option data-page-node-id="FOyVLrnIr9IKFmCramo98Y" value="private"><!--pnid:Fk0hCZqHWbWaVcTw4BbBk3-->私有区</option></select>
+      <input data-page-node-id="s4O7KR2Z70vO9lG41ffQET" id="mfagent" placeholder="执行单元，如 deepseek" type="text" style="display:none">
+      <input data-page-node-id="KqyuOv2cc7W75to1NZ4oDs" id="mfkey" placeholder="键：如 趋势判断" type="text">
+      <input data-page-node-id="B11qCmXX3MwEQVeRkC4KGD" id="mfvalue" placeholder="值：要记住的内容" type="text">
+      <button data-page-node-id="iMqNmo5pxHKEhzB8eH7qbh" id="mfadd"><!--pnid:rYZKxDFyRgFvV9fsYhTzzQ-->写入</button>
+    </div>
+  </div>
+
+  <div data-page-node-id="0frsb3mmyYAKUDI4ujMajb" class="foot"><!--pnid:7Z0deLPP7bXj6RLtKP6Csl-->副窗口与 WorkBuddy 主窗口并行使用 · 记忆由 Harness 统一管理，落盘保存</div>
+</div>
+
+<script data-page-node-id="IYsAbDAJ2hLOdaZqKwE5df" data-pnid-children="L932eYvIeyjuqGWUGiFSoJ">
+  const $ = id => document.getElementById(id);
+  const stateLabel = {idle:'空闲',running:'运行中',success:'已完成',stopped:'已停止',failed:'失败',aborted:'已中止',no_data:'无数据 · 已收口'};
+  const stateClass = {idle:'s-idle',running:'s-running',success:'s-success',stopped:'s-stopped',failed:'s-failed',aborted:'s-failed',no_data:'s-stopped'};
+  let lastLogId = 0;
+
+  function renderStatus(s){
+    $('state').textContent = stateLabel[s.state] || s.state;
+    $('state').className = 'state-pill ' + (stateClass[s.state] || 's-idle');
+    const hp = document.getElementById('hostport');
+  if(hp) hp.textContent = location.host;
+  $('nstep').textContent = (s.ok_count !== undefined ? s.ok_count : s.step_count);
+    let real = 0, est = 0;
+    (s.steps || []).forEach(x => {
+      const m = x.meta || {};
+      const c = Number(m.cost_cny || 0);
+      if (m.cost_source === 'provider_reported') real += c;
+      else if (m.cost_source === 'token_pricing') est += c;
+    });
+    const money = v => (v > 0 && v < 0.01) ? v.toFixed(4) : v.toFixed(2);
+    $('cost').textContent = '¥' + money(real) + ' / ¥' + money(est);
+    $('elapsed').textContent = s.elapsed ? ('· ' + s.elapsed + 's') : '';
+    const running = s.state === 'running';
+    $('start').disabled = running;
+    $('stop').disabled = !running;
+
+    const box = $('steps');
+    if(!s.steps.length){ box.innerHTML = '<div class="empty">尚未执行任务</div>'; }
+    else{
+      const mark = {ok:'✓', failed:'✗', blocked:'⏸', no_data:'∅'};
+      box.innerHTML = s.steps.map(x=>{
+        const role = (x.role||'').split(' · ')[0];
+        const st = x.status || 'ok';
+        const meta = x.meta || {};
+        const simTag = meta.simulated ? '<span class="sim">模拟</span>' : '';
+        const costTag = (meta.cost_source && meta.cost_source !== 'unknown')
+          ? '<span class="cst">' + meta.cost_source + '</span>' : '';
+        const tip = [x.error, x.artifact, meta.tool].filter(Boolean).join(' | ').replace(/"/g, '&quot;');
+        const color = st === 'ok' ? '' : 'color:#c0392b;font-weight:700';
+        return `<div class="step" title="${tip}"><span class="tag tag-${role}">${role}</span><span class="nm">${x.name}</span>${simTag}${costTag}<span class="ok" style="${color}">${mark[st] || '?'}</span></div>`;
+      }).join('');
+    }
+  }
+
+  function renderLogs(logs){
+    if(!logs.length) return;
+    const box = $('logs');
+    logs.forEach(l=>{
+      const d = document.createElement('div');
+      d.className = 'log';
+      d.innerHTML = `<span class="t">${l.t}</span><span class="lv lv-${l.level}">${l.level}</span><span class="src">[${l.source}]</span>${l.msg}`;
+      box.appendChild(d);
+      lastLogId = Math.max(lastLogId, l.id);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  let currentAgent = null;
+  let memTick = 0;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function memItem(e, scope, agent){
+    return `<div class="mem-item"><div class="k">${esc(e.key)}</div><div class="v">${esc(e.value)}</div>` +
+      `<div class="meta">${esc(e.source)} · ${esc(e.t)}</div>` +
+      `<button class="del" title="删除" data-scope="${scope}" data-agent="${esc(agent)}" data-id="${e.id}">×</button></div>`;
+  }
+
+  function renderMemory(m){
+    $('memtotal').textContent = '共 ' + m.total + ' 条';
+    $('mempathtext').textContent = m.path;
+    $('sharedcount').textContent = m.shared.length;
+    $('sharedlist').innerHTML = m.shared.length
+      ? m.shared.map(e => memItem(e, 'shared', '')).join('') : '<div class="empty">暂无记忆</div>';
+    $('privcount').textContent = m.agents.reduce((n,a) => n + a.count, 0);
+    if(!currentAgent || !m.agents.some(a => a.id === currentAgent))
+      currentAgent = m.agents.length ? m.agents[0].id : null;
+    $('memtabs').innerHTML = m.agents.map(a =>
+      `<button class="mem-tab ${a.id === currentAgent ? 'on' : ''}" data-agent="${esc(a.id)}">${esc(a.label)} ${a.count}</button>`).join('');
+    const act = m.agents.find(a => a.id === currentAgent);
+    $('privlist').innerHTML = act && act.items.length
+      ? act.items.map(e => memItem(e, 'private', act.id)).join('') : '<div class="empty">暂无记忆</div>';
+
+    document.querySelectorAll('.mem-tab').forEach(b => b.onclick = () => {
+      currentAgent = b.dataset.agent;
+      renderMemory(m);
+    });
+    document.querySelectorAll('.mem-item .del').forEach(b => b.onclick = async () => {
+      await fetch('/api/memory/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({scope:b.dataset.scope, agent:b.dataset.agent, id:b.dataset.id})});
+      loadMemory();
+    });
+  }
+
+  async function loadMemory(){
+    try{ renderMemory(await (await fetch('/api/memory')).json()); }catch(e){}
+  }
+
+  $('mfscope').onchange = () => {
+    $('mfagent').style.display = $('mfscope').value === 'private' ? 'block' : 'none';
+  };
+  $('mfadd').onclick = async () => {
+    const scope = $('mfscope').value;
+    const agent = scope === 'private' ? ($('mfagent').value.trim() || currentAgent || 'unknown') : '';
+    const r = await (await fetch('/api/memory', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({scope, agent, key:$('mfkey').value, value:$('mfvalue').value, source:'手动录入'})})).json();
+    if(r.ok){ $('mfkey').value = ''; $('mfvalue').value = ''; loadMemory(); }
+  };
+
+  let stepsData = [];
+  const blankStep = () => ({role:'模型', source:'新模型', name:'', delay:0.5, cost:0,
+                            cost_note:'', mem_scope:'private', mem_agent:'new-model',
+                            mem_key:'', mem_value:''});
+
+  function renderFlow(){
+    $('flowcount').textContent = stepsData.length + ' 步';
+    $('flowbody').innerHTML = stepsData.map((s,i)=>{
+      const opts = (key,list) => list.map(o=>`<option value="${o}" ${s[key]===o?'selected':''}>${o}</option>`).join('');
+      const inp = (key,type) => `<input type="${type||'text'}" data-k="${key}" value="${esc(s[key])}">`;
+      return `<tr data-i="${i}">
+        <td><select data-k="role">${opts('role',['编排','工具','模型','子Agent'])}</select></td>
+        <td>${inp('source')}</td><td>${inp('name')}</td>
+        <td>${inp('delay','number')}</td><td>${inp('cost','number')}</td><td>${inp('cost_note')}</td>
+        <td><select data-k="mem_scope">${opts('mem_scope',['shared','private'])}</select></td>
+        <td>${inp('mem_agent')}</td><td>${inp('mem_key')}</td><td>${inp('mem_value')}</td>
+        <td><button class="rowbtn" title="删除">×</button></td></tr>`;
+    }).join('');
+    document.querySelectorAll('#flowbody tr').forEach(tr=>{
+      const i = +tr.dataset.i;
+      tr.querySelectorAll('[data-k]').forEach(el=>{
+        const k = el.dataset.k;
+        const sync = ()=>{ stepsData[i][k] = el.value; };
+        if(el.tagName === 'SELECT') el.onchange = sync; else el.oninput = sync;
+      });
+      tr.querySelector('.rowbtn').onclick = ()=>{ stepsData.splice(i,1); renderFlow(); };
+    });
+  }
+
+  async function loadFlow(){
+    try{ stepsData = (await (await fetch('/api/workflow')).json()).steps || []; renderFlow(); }catch(e){}
+  }
+
+  $('flowadd').onclick = ()=>{ stepsData.push(blankStep()); renderFlow(); };
+  $('flowsave').onclick = async ()=>{
+    const r = await (await fetch('/api/workflow',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({steps:stepsData})})).json();
+    $('flowcount').textContent = r.ok ? (r.count + ' 步 · 已保存') : '保存失败';
+    setTimeout(renderFlow, 900);
+  };
+  $('flowdefault').onclick = async ()=>{
+    if(!confirm('恢复为默认工作流？当前编排会被覆盖。')) return;
+    await fetch('/api/workflow',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({steps:[]})});
+    loadFlow();
+  };
+
+  async function poll(){
+    try{
+      const s = await (await fetch('/api/status')).json();
+      renderStatus(s);
+      const r = await (await fetch('/api/logs?since=' + lastLogId)).json();
+      renderLogs(r.logs);
+      if(++memTick % 3 === 0) loadMemory();
+    }catch(e){}
+  }
+
+  $('start').onclick = async ()=>{
+    const steps = stepsData.filter(s => String(s.name || '').trim());
+    const head = {'Content-Type':'application/json'};
+    await fetch('/api/workflow',{method:'POST',headers:head,body:JSON.stringify({steps:stepsData})});
+    await fetch('/api/start',{method:'POST',headers:head,
+      body:JSON.stringify({task:$('task').value, steps})});
+    $('logs').innerHTML = '';
+    lastLogId = 0;
+    poll();
+  };
+  $('stop').onclick = async ()=>{ await fetch('/api/stop',{method:'POST'}); poll(); };
+  $('reset').onclick = async ()=>{
+    const s = await (await fetch('/api/status')).json();
+    if(s.state === 'running'){ alert('请先停止当前任务'); return; }
+    await fetch('/api/reset',{method:'POST'});
+    $('logs').innerHTML = '<div class="log"><span class="lv lv-INFO">INFO</span> 日志已清空</div>';
+    lastLogId = 0;
+    poll();
+  };
+
+  loadFlow();
+  poll();
+  setInterval(poll, 700);
+</script>
+</body>
+</html>

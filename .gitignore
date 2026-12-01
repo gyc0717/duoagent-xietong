@@ -29,3 +29,6 @@ real/out/charts/*.png
 Thumbs.db
 desktop.ini
 .DS_Store
+__pycache__/
+*.pyc
+console/__pycache__/
