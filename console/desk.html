@@ -260,9 +260,14 @@ window.addEventListener('unhandledrejection', function (e) {
           <button class="mode danger" id="stopBtn">停止</button>
           <button class="mode" id="resumeBtn" style="margin-left:auto">▶ 继续</button>
         </div>
-        <div class="composer">
-          <textarea id="ta" rows="2" placeholder="输入消息；工作流运行中可直接插话，将在下一个安全点生效…"></textarea>
-          <button class="send" id="sendBtn">发送</button>
+        <div class="composer" id="composer" style="flex-direction:column;align-items:stretch;gap:6px">
+          <div id="imgPreview" style="display:none;gap:6px;flex-wrap:wrap"></div>
+          <div style="display:flex;gap:8px;align-items:flex-end">
+            <button class="mode" id="pickImg" title="选择图片 / 也可直接 Ctrl+V 粘贴、拖拽进输入框">🖼 图片</button>
+            <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+            <textarea id="ta" rows="2" placeholder="输入消息；可粘贴/拖拽图片；工作流运行中可直接插话，将在下一个安全点生效…"></textarea>
+            <button class="send" id="sendBtn">发送</button>
+          </div>
         </div>
         <div class="hint" id="hint">💡 插话不会打断当前节点，只在节点边界（安全点）并入当前会话上下文，且只追加不裁剪。</div>
       </div>
@@ -584,6 +589,12 @@ function renderChat() {
   box.innerHTML = msgs.map((m) => {
     const role = m.role || 'agent';
     if (role === 'system') return `<div class="sys"><span class="line"></span>${esc(m.text)} · ${esc(shortTime(m.at))}</div>`;
+    if (m.kind === 'image' && m.artifact) {
+      const u = '/api/sessions/' + state.active + '/attachment?file=' + encodeURIComponent(m.artifact);
+      return `<div class="msg user"><span class="av" style="background:${sessColor({sid: state.active})}">图</span>
+        <div class="col"><div class="who"><b>我</b><span>${esc(shortTime(m.at))}</span></div>
+        <img src="${u}" style="max-width:260px;border-radius:8px;border:1px solid #e6eaf2;display:block"></div></div>`;
+    }
     if (m.artifact) {
       return `<div class="msg"><span class="av" style="background:#3b6ef5">${esc(String(m.node || 'A')[0])}</span>
         <div class="col"><div class="who"><b>${esc(m.node || 'artifact')}</b><span>${esc(shortTime(m.at))}</span></div>
@@ -634,24 +645,52 @@ async function startRunFromChat(task) {
   return false;
 }
 
+function showThinking(label) {
+  hideThinking();
+  const box = $('chat');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.id = 'thinkingBubble';
+  el.className = 'msg';
+  el.style.opacity = '0.75';
+  el.innerHTML = '<span class="av" style="background:#a3adba">…</span>' +
+    '<div class="col"><div class="who"><b>' + esc(label || '思考中…') + '</b></div>' +
+    '<div class="bubble" style="color:#7b8794">正在生成，请稍等（通常 5～10 秒）</div></div>';
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+function hideThinking() {
+  const el = document.getElementById('thinkingBubble');
+  if (el) el.remove();
+}
+
 async function send() {
   const ta = $('ta'); const text = ta.value.trim();
-  if (!text || !state.active) return;
+  if (!state.active) return;
+  if (!text && !(state.pendingImages && state.pendingImages.length)) return;
   const mode = state.mode;
   ta.value = '';
   try {
   if (mode === 'chat') {
+    const uploaded = await uploadPendingImages();
+    if (uploaded) { await refreshDetail(); }
+    if (!text) { toast('图片已上传（当前模型还不能看图，只能存档）'); return; }
     await api('/api/sessions/' + state.active + '/message', { method: 'POST',
       body: JSON.stringify({ role: 'user', text }) });
-    await selectSession(state.active);
-    toast('思考中…');
+    await refreshDetail();            // 只刷详情，不整页重载
+    showThinking('豆包思考中…');       // 立刻给反馈，避免"没反应"
     const r = await api('/api/sessions/' + state.active + '/chat', { method: 'POST',
       body: JSON.stringify({ text: text }) });
+    hideThinking();
     if (!r || !r.ok) toast('回复失败：' + ((r && r.error) || ''));
-    await selectSession(state.active);
+    await refreshDetail();
+    renderCtx();
     return;
   }
   if (mode === 'send') {
+    const up2 = await uploadPendingImages();
+    if (up2) { await refreshDetail(); }
     await api('/api/sessions/' + state.active + '/message', { method: 'POST', body: JSON.stringify({ role: 'user', text }) });
     const go = await uiConfirm('启动工作流',
       '这条消息会交给 9 节点工作流执行（约 ¥0.02、35 秒）。\n只想问一句，请用「💬 对话」。');
@@ -1115,7 +1154,7 @@ async function refreshDetail() {
   if (!r.ok) return;
   const before = ((state.detail && state.detail.messages) || []).length;
   state.detail = r;
-  if ((r.messages || []).length !== before) { renderChat(); renderNodes(); renderCtx(); }
+  if ((r.messages || []).length !== before) { hideThinking(); renderChat(); renderNodes(); renderCtx(); }
 }
 
 /* ---------------- SSE ---------------- */
@@ -1254,6 +1293,94 @@ function uiConfirm(title, message) {
   return __uiOpen(title, message, '', false);
 }
 
+/* ---------------- 贴图 ---------------- */
+state.pendingImages = [];
+
+function addImageFiles(files) {
+  const arr = Array.from(files || []).filter((f) => f.type.startsWith('image/'));
+  if (!arr.length) return;
+  if (state.pendingImages.length + arr.length > 4) {
+    toast('一次最多 4 张图');
+    return;
+  }
+  arr.forEach((f) => {
+    if (f.size > 6 * 1024 * 1024) { toast(f.name + ' 超过 6MB，跳过'); return; }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      state.pendingImages.push({ name: f.name || ('截图' + Date.now() + '.png'),
+                                 mime: f.type || 'image/png', dataUrl: e.target.result });
+      renderImagePreview();
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+function renderImagePreview() {
+  const box = $('imgPreview');
+  if (!box) return;
+  if (!state.pendingImages.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = 'flex';
+  box.innerHTML = state.pendingImages.map((it, i) =>
+    '<span style="position:relative;display:inline-block">' +
+      '<img src="' + it.dataUrl + '" style="height:52px;border-radius:6px;border:1px solid #e6eaf2">' +
+      '<span data-delimg="' + i + '" style="position:absolute;top:-6px;right:-6px;width:16px;height:16px;' +
+        'line-height:15px;text-align:center;background:#e05252;color:#fff;border-radius:50%;' +
+        'font-size:11px;cursor:pointer">×</span></span>').join('');
+  box.querySelectorAll('[data-delimg]').forEach((el) => {
+    el.onclick = () => { state.pendingImages.splice(Number(el.dataset.delimg), 1); renderImagePreview(); };
+  });
+}
+
+async function uploadPendingImages() {
+  if (!state.pendingImages.length || !state.active) return 0;
+  let n = 0;
+  for (const it of state.pendingImages) {
+    try {
+      const r = await api('/api/sessions/' + state.active + '/upload', { method: 'POST',
+        body: JSON.stringify({ name: it.name, mime: it.mime, data: it.dataUrl }) });
+      if (r && r.ok) n++;
+      else toast('图片上传失败：' + ((r && r.error) || ''));
+    } catch (e) { toast('图片上传出错'); }
+  }
+  state.pendingImages = [];
+  renderImagePreview();
+  return n;
+}
+
+function bindImageInput() {
+  const pick = $('pickImg'), input = $('fileInput'), ta = $('ta'), comp = $('composer');
+  if (pick && !pick._b) {
+    pick._b = 1;
+    pick.onclick = () => $('fileInput').click();
+  }
+  if (input && !input._b) {
+    input._b = 1;
+    input.onchange = () => { addImageFiles(input.files); input.value = ''; };
+  }
+  if (ta && !ta._paste) {
+    ta._paste = 1;
+    ta.addEventListener('paste', (e) => {
+      const items = (e.clipboardData || {}).items || [];
+      const files = [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) { e.preventDefault(); addImageFiles(files); }
+    });
+  }
+  if (comp && !comp._drop) {
+    comp._drop = 1;
+    comp.addEventListener('dragover', (e) => { e.preventDefault(); });
+    comp.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer && e.dataTransfer.files) addImageFiles(e.dataTransfer.files);
+    });
+  }
+}
+
 /* ---------------- 界面版本自检 ---------------- */
 let __build = null;
 
@@ -1288,6 +1415,7 @@ async function checkBuild(first) {
   if (pick) await selectSession(pick.sid);
   else { renderChat(); renderNodes(); await loadTree(''); }
   await refreshStatus();
+  bindImageInput();
   connectEvents();
   setInterval(refreshStatus, 30000);
   checkBuild(true);

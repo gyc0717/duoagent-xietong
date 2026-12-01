@@ -461,6 +461,44 @@ class SessionStore:
                 break
         return out
 
+    # ---------------------------------------------------------------- 图片附件
+    def save_attachment(self, sid: str, name: str, data: bytes, mime: str = "") -> dict:
+        """图片写进 <sid>/artifacts/attachments/ 并登记成工件。"""
+        import hashlib as _h
+        import time as _t
+        safe = "".join(c for c in (name or "image") if c.isalnum() or c in "._-") or "image"
+        if "." not in safe:
+            safe += ".png"
+        fn = "%s_%s" % (_t.strftime("%H%M%S"), safe)
+        d = self.paths(sid)["artifacts"] / "attachments"
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / fn
+        p.write_bytes(data)
+        reg = self.paths(sid)["artifacts"] / "registry.jsonl"
+        seq = 1
+        if reg.exists():
+            seq = sum(1 for x in reg.read_text(encoding="utf-8").splitlines() if x.strip()) + 1
+        rec = {"id": "S-%03d" % seq, "node": "attach", "name": safe,
+               "file": "attachments/" + fn,
+               "sha256": _h.sha256(data).hexdigest(),
+               "version": 1, "trust_level": "untrusted", "channel": "data_only",
+               "producer": "user-upload", "bytes": len(data), "mime": mime,
+               "at": _now()}
+        with self._lock(sid):
+            with reg.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        return rec
+
+    def attachment_path(self, sid: str, rel: str):
+        """附件绝对路径；越界或不存在返回 None。"""
+        base = self.paths(sid)["artifacts"].resolve()
+        p = (base / rel).resolve()
+        try:
+            p.relative_to(base)
+        except ValueError:
+            return None
+        return p if p.is_file() else None
+
     # ---------------------------------------------------------------- 分块索引
     def add_chunks(self, sid: str, art_id: str, node: str, text: str, size: int = 500) -> int:
         """把工件切成片段存进 chunks.jsonl，返回片段数。"""

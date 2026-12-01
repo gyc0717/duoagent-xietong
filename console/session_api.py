@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -53,6 +54,13 @@ def resolve_data_dir(workspace):
         fb = Path(workspace) / "shared"
         fb.mkdir(parents=True, exist_ok=True)
         return fb, "fallback"
+
+
+class AttachmentResponse(Exception):
+    """用异常把二进制响应交回上层 handler。"""
+
+    def __init__(self, path):
+        self.path = path
 
 
 class SessionAPI:
@@ -104,6 +112,56 @@ class SessionAPI:
         text = "\n".join(parts)
         return self._est_tokens(text), len(text)
 
+    GROUPS = ["音乐管家", "小窝", "星海", "控制台", "其他"]
+    WS_ROOT = Path(r"D:\数据\deepseek-harness\default-workspace")
+
+    def _pick_alias(self, text):
+        """按意图选模型：提到 Kimi/视觉/设计 → moonshot-lite，否则豆包。"""
+        t = (text or "").lower()
+        if any(k in t for k in ("kimi", "月之暗面", "视觉", "设计稿", "ui ", "ui设计", "图表风格")):
+            return "moonshot-lite", "Kimi"
+        if any(k in t for k in ("检索", "搜索", "查一下外部", "千问")):
+            return "bailian-flash", "千问"
+        if any(k in t for k in ("二审", "复审")):
+            return "bailian-max", "千问-max"
+        return "ark-lite", "豆包"
+
+    def _list_dir_for(self, text):
+        """识别问题里的文件夹并只读列目录；返回若干行说明，识别不到返回 []。"""
+        import os as _os
+        target = None
+        m = re.search(r"([A-Za-z]:\\[^\s，。；：\"'\n]+)", text or "")
+        if m:
+            target = Path(m.group(1).strip().rstrip("。，、；"))
+            if not target.is_dir():
+                target = target.parent if target.parent.is_dir() else None
+        if target is None:
+            for g in self.GROUPS:
+                if g in (text or ""):
+                    cand = self.WS_ROOT / g
+                    if cand.is_dir():
+                        target = cand
+                        break
+        if target is None or not target.is_dir():
+            return []
+        # 只允许 D 盘与工作区内，避免被诱导读系统目录
+        try:
+            rp = target.resolve()
+            allowed = (str(rp).upper().startswith("D:")) or str(rp).startswith(str(self.WS_ROOT))
+            if not allowed:
+                return []
+            entries = sorted(_os.scandir(rp), key=lambda e: (not e.is_dir(), e.name.lower()))[:30]
+        except OSError:
+            return []
+        lines = ["【本机目录（只读）】%s" % rp, "共列出 %d 项（最多 30）：" % len(entries)]
+        for e in entries:
+            try:
+                tag = "目录" if e.is_dir() else "%d B" % e.stat().st_size
+            except OSError:
+                tag = "?"
+            lines.append("  %s  %s" % (e.name, tag))
+        return lines
+
     def chat(self, sid, text):
         """一次问答：调网关 /model，把回复写进会话。"""
         import json as _json
@@ -141,6 +199,10 @@ class SessionAPI:
         except Exception:
             pass
 
+        # 本机目录只读列举（提到文件夹名/路径时才触发）
+        for _ln in self._list_dir_for(text):
+            ctx_lines.append(_ln)
+
         # 只带真实存在的片段编号清单，不带内容（避免诱导模型编造引用）
         valid_refs = set()
         try:
@@ -165,6 +227,9 @@ class SessionAPI:
             "系统说明（你的固定知识，回答可基于此，不必说不知道）：\n"
             "- 这是「Harness 协同工作台」：左栏会话、中栏对话与 9 节点进度、右栏文件/浏览/任务/记忆/编排/资料。\n"
             "- 9 节点：N1 派单、N1Q 外部检索、N2 编程、N3 图表、N4 索引、N5 沙箱、N6 二审、N7 三审、N8 收口。\n"
+            "- 你可用的模型：豆包（默认对话/三审）、Kimi（视觉/设计）、千问（检索）、千问-max（二审）。\n"
+            "- 提到 Kimi 或视觉/设计需求时，系统会自动转给 Kimi 回答，不是没有入口。\n"
+            "- 工作区有五个分组：音乐管家、小窝、星海、控制台、其他；提到这些名字会列出目录内容。\n"
             "- 你叫豆包，负责三审与总结；WorkBuddy 负责接待与收口。\n"
             "- 已知限制：只跑本机服务；没有用户登录；长材料靠分片检索而非全量塞入；模型输出必须引用真实片段编号。\n"
         )
@@ -188,7 +253,8 @@ class SessionAPI:
             sid, "agent", "收到：%s\n我安排豆包来回答，稍等。" % _brief,
             node="N1", kind="reception")
 
-        body = {"alias": "ark-lite", "max_tokens": 600,
+        alias, who = self._pick_alias(text)
+        body = {"alias": alias, "max_tokens": 400,
                 "messages": [{"role": "user", "content": prompt}]}
         req = urllib.request.Request("http://127.0.0.1:8733/model",
                                      data=_json.dumps(body).encode(), method="POST")
@@ -210,10 +276,16 @@ class SessionAPI:
                 content += "\\n（注：回复中 %d 处引用不存在，已剔除并标记）" % len(bad)
         tok = data.get("tokens") or {}
         self.store.append_message(sid, "agent",
-                                  content + "\n— %s · %s tok · ¥%s" % (
-                                      data.get("model_id") or "model",
+                                  content + "\n— %s（%s）· %s tok · ¥%s" % (
+                                      who, data.get("model_id") or "model",
                                       tok.get("total", 0), data.get("cost_cny")),
                                   node="N7", kind="chat_reply")
+        # 通知前端「回复已写好」，否则页面要等自己下一次轮询/刷新
+        if self.on_event:
+            try:
+                self.on_event("session.message", {"sid": sid, "kind": "chat_reply"})
+            except Exception:  # noqa: BLE001
+                pass
         return content
 
     def push_inbox(self, sid, text, kind="user"):
@@ -475,6 +547,43 @@ class SessionAPI:
                 if not self.store.get(sid):
                     return 404, {"ok": False, "error": "session not found"}
                 return 200, {"ok": True, **self.store.retrieval_stats(sid)}
+
+            if len(rest) == 2 and rest[1] == "attachment" and method == "GET":
+                if not self.store.get(sid):
+                    return 404, {"ok": False, "error": "session not found"}
+                rel = (q.get("file", [""])[0] or "").strip()
+                p = self.store.attachment_path(sid, rel)
+                if p is None:
+                    return 404, {"ok": False, "error": "attachment not found"}
+                raise AttachmentResponse(p)
+
+            if len(rest) == 2 and rest[1] == "upload" and method == "POST":
+                if not self.store.get(sid):
+                    return 404, {"ok": False, "error": "session not found"}
+                import base64 as _b64
+                raw = (body.get("data") or "").strip()
+                if raw.startswith("data:") and "," in raw:
+                    raw = raw.split(",", 1)[1]
+                try:
+                    data = _b64.b64decode(raw, validate=False)
+                except Exception:
+                    return 400, {"ok": False, "error": "bad base64"}
+                if not data:
+                    return 400, {"ok": False, "error": "empty file"}
+                if len(data) > 6 * 1024 * 1024:
+                    return 400, {"ok": False, "error": "图片超过 6MB"}
+                rec = self.store.save_attachment(sid, body.get("name") or "image.png",
+                                                 data, body.get("mime") or "")
+                self.store.append_message(sid, "user", "【图片】%s" % rec["name"],
+                                          kind="image", artifact=rec["file"],
+                                          trust="untrusted")
+                if self.on_event:
+                    try:
+                        self.on_event("session.message", {"sid": sid, "message": rec})
+                    except Exception:  # noqa: BLE001
+                        pass
+                return 200, {"ok": True, "attachment": rec,
+                             "url": "/api/sessions/%s/attachment?file=%s" % (sid, rec["file"])}
 
             if len(rest) == 2 and rest[1] == "chat" and method == "POST":
                 if not self.store.get(sid):

@@ -1503,6 +1503,24 @@ ENGINE.interject_drain = _drain_interjects
 ENGINE.interject_apply = _apply_interject
 
 
+def _send_file(handler, path):
+    """把本地图片作为二进制响应发回。"""
+    import mimetypes
+    try:
+        data = path.read_bytes()
+    except OSError:
+        handler._json({"ok": False, "error": "read failed"}, 500)
+        return
+    ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+    handler.send_response(200)
+    handler.send_header("Content-Type", ctype)
+    handler.send_header("Content-Length", str(len(data)))
+    handler.send_header("Cache-Control", "no-store")
+    handler._security_headers()
+    handler.end_headers()
+    handler.wfile.write(data)
+
+
 class Handler(BaseHTTPRequestHandler):
     # 安全响应头。CSP 放开内联脚本/样式：现有实现的既有约束，收紧需先改造前端。
     CSP = ("default-src 'self'; "
@@ -1575,7 +1593,13 @@ class Handler(BaseHTTPRequestHandler):
             self._sse()
         elif path.startswith("/api/sessions") or path.startswith("/api/artifacts") or path.startswith("/api/library") or path.startswith("/api/inbox") or path == "/api/memory/search" or path in ("/api/audit", "/api/reconcile", "/api/workflow/draft", "/api/health", "/api/version"):
             q = urlparse(self.path).query
-            code, obj = SESSION_API.handle("GET", path, q, {})
+            try:
+                code, obj = SESSION_API.handle("GET", path, q, {})
+            except Exception as _e:
+                if _e.__class__.__name__ == "AttachmentResponse":
+                    _send_file(self, _e.path)
+                    return
+                raise
             self._json(obj, code)
         else:
             self._json({"error": "not found"}, 404)
