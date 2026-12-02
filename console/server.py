@@ -1521,6 +1521,26 @@ def _send_file(handler, path):
     handler.wfile.write(data)
 
 
+LOCAL_NAV_HTML = """<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>本机导航</title>
+<style>
+ body{font:14px/1.7 "Microsoft YaHei",system-ui,sans-serif;margin:0;padding:22px;color:#1f2430;background:#fff}
+ h1{font-size:16px;margin:0 0 4px} p{color:#7b8794;margin:0 0 16px;font-size:12.5px}
+ a{display:block;padding:10px 12px;margin:6px 0;border:1px solid #e6eaf2;border-radius:8px;
+   text-decoration:none;color:#3b6ef5;background:#fbfcfe}
+ a:hover{background:#f2f6ff} b{color:#1f2430} small{color:#a3adba;font-weight:400}
+</style></head><body>
+<h1>本机导航</h1>
+<p>这个 iframe 只能访问本机地址（127.0.0.1 / localhost）。</p>
+<a href="/" target="_top"><b>协同工作台</b> <small>/ 三栏界面</small></a>
+<a href="/classic" target="_top"><b>旧版单页</b> <small>/classic</small></a>
+<a href="/api/health"><b>健康检查</b> <small>/api/health（数据目录、是否登录、网关）</small></a>
+<a href="/api/sessions"><b>会话列表</b> <small>/api/sessions（JSON）</small></a>
+<a href="http://127.0.0.1:8733/health"><b>L3 网关健康</b> <small>:8733/health</small></a>
+<a href="/localnav"><b>本页</b> <small>/localnav</small></a>
+</body></html>"""
+
 class Handler(BaseHTTPRequestHandler):
     # 安全响应头。CSP 放开内联脚本/样式：现有实现的既有约束，收紧需先改造前端。
     CSP = ("default-src 'self'; "
@@ -1565,6 +1585,8 @@ class Handler(BaseHTTPRequestHandler):
             # 默认进三栏工作台；旧单页保留在 /classic
             self._send(200, (BASE / "desk.html").read_text(encoding="utf-8"),
                        "text/html; charset=utf-8")
+        elif path == "/localnav":
+            self._send(200, LOCAL_NAV_HTML, "text/html; charset=utf-8")
         elif path == "/classic":
             self._send(200, (BASE / "index.html").read_text(encoding="utf-8"),
                        "text/html; charset=utf-8")

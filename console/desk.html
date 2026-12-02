@@ -297,7 +297,7 @@ window.addEventListener('unhandledrejection', function (e) {
       </div>
       <div class="pane" id="pane-browser">
         <div style="padding:10px 12px 0">
-          <input class="url" id="bUrl" value="http://127.0.0.1:8731/classic">
+          <input class="url" id="bUrl" value="/localnav">
         </div>
         <iframe class="bframe" id="bFrame" src="about:blank"></iframe>
       </div>
@@ -1227,6 +1227,9 @@ var ALLOWED_URL = function (u) {
 };
 
 function loadBrowser(url) {
+  if (url && url.startsWith('/')) {          // 相对路径按本机同源处理
+    url = location.origin + url;
+  }
   if (!ALLOWED_URL(url)) { toast('只允许本机地址（127.0.0.1 / localhost）'); return; }
   document.getElementById('bFrame').src = url;
   document.getElementById('bUrl').value = url;
